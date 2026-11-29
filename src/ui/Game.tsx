@@ -33,6 +33,8 @@ interface GameProps {
   readonly hintSlot?: HTMLElement | null;
   /** 힌트의 "이 기법 배우기": 도움말을 해당 설명으로 연다. */
   readonly onLearn?: (target: LessonTarget) => void;
+  /** 완성했을 때 보여 줄 문구 (오늘의 퍼즐은 연속 일수를 함께 보여 준다). 없으면 기본 문구 */
+  readonly solvedMessage?: string;
 }
 
 type HintState =
@@ -76,7 +78,7 @@ export function eventToAction(event: KeyInput): GameAction | null {
 }
 
 /** 퍼즐 하나의 플레이 화면. 새 게임은 부모가 key를 바꿔 다시 마운트한다. */
-export function Game({ initialState, onChange, hintSlot, onLearn }: GameProps) {
+export function Game({ initialState, onChange, hintSlot, onLearn, solvedMessage }: GameProps) {
   const { t } = useI18n();
   const [state, dispatch] = useReducer(gameReducer, initialState);
   const solved = state.status === 'solved';
@@ -218,7 +220,7 @@ export function Game({ initialState, onChange, hintSlot, onLearn }: GameProps) {
 
       {solved && (
         <div className="solved" role="status">
-          <p>{t('status.solved')}</p>
+          <p>{solvedMessage ?? t('status.solved')}</p>
         </div>
       )}
 

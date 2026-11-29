@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { PuzzleLevel } from './engine/difficulty';
 import { createPuzzle, type Puzzle } from './engine/puzzle';
-import { DIFFICULTY_KEY, SAVE_KEY, saveGame, toSavedGame } from './game/persistence';
+import { dailySeed } from './engine/seed';
+import { DIFFICULTY_KEY, SAVE_KEY, loadDailyRecord, saveGame, toSavedGame } from './game/persistence';
 import { createGame, gameReducer } from './game/state';
 import { renderWithI18n } from './test/render';
 
 // 퍼즐 생성을 테스트가 직접 끝낸다.
-type Deferred = { level: PuzzleLevel; resolve: (p: Puzzle) => void; reject: (e: Error) => void };
+type Deferred = { level: string; seed: number; resolve: (p: Puzzle) => void; reject: (e: Error) => void };
 const requests: Deferred[] = [];
 
 vi.mock('./workers/generatePuzzle', async (importOriginal) => {
@@ -18,8 +19,8 @@ vi.mock('./workers/generatePuzzle', async (importOriginal) => {
   return {
     ...actual,
     generatePuzzle: vi.fn(
-      (level: PuzzleLevel) =>
-        new Promise<Puzzle>((resolve, reject) => requests.push({ level, resolve, reject })),
+      (level: string, seed: number) =>
+        new Promise<Puzzle>((resolve, reject) => requests.push({ level, seed, resolve, reject })),
     ),
   };
 });
@@ -39,12 +40,34 @@ const savedJson = () => JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
 beforeEach(() => {
   requests.length = 0;
   localStorage.clear();
+  window.history.replaceState(null, '', '/sudoum-sudoku/');
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
+
+/** 모든 빈칸에 정답을 넣는다. */
+function solve(puzzle: Puzzle) {
+  puzzle.givens.forEach((value, index) => {
+    if (value !== 0) return;
+    fireEvent.click(cells()[index]!);
+    fireEvent.keyDown(window, { key: String(puzzle.solution[index]) });
+  });
+}
+
+/** 빈칸 하나에 숫자를 넣은 진행 중 게임을 저장해 둔다. */
+function saveProgress(puzzle: Puzzle = easy) {
+  const firstEmpty = puzzle.givens.findIndex((value) => value === 0);
+  let state = createGame(puzzle);
+  state = gameReducer(state, { type: 'select', index: firstEmpty });
+  state = gameReducer(state, { type: 'input', digit: 9 });
+  saveGame(toSavedGame('easy', state));
+  return firstEmpty;
+}
 
 describe('App', () => {
   it('저장이 없으면 기본 난이도(쉬움)로 퍼즐을 만들고, 만드는 동안 안내를 보여 준다', async () => {
@@ -448,5 +471,252 @@ describe('App', () => {
       await user.keyboard(String(easy.solution[other]));
       expect(screen.queryByRole('region')).toBeNull();
     });
+  });
+});
+
+describe('공유 링크', () => {
+  const open = (search: string) => window.history.replaceState(null, '', `/sudoum-sudoku/${search}`);
+
+  it('링크로 열면 링크의 레벨·seed로 퍼즐을 만들고, 주소창의 매개변수는 지운다', async () => {
+    open('?d=medium&l=L3&s=555');
+    renderWithI18n(<App />);
+    expect(requests.map((r) => [r.level, r.seed])).toEqual([['L3', 555]]);
+    expect(window.location.search).toBe('');
+    expect(window.location.pathname).toBe('/sudoum-sudoku/');
+    await resolveLast(asLevel('L3', 555));
+    expect(screen.getByText('Medium · Seed 555')).toBeTruthy();
+    expect(savedJson().puzzle.seed).toBe(555);
+  });
+
+  it('진행 중인 게임이 있으면 먼저 묻고, "하던 게임 계속"은 생성 없이 이어서 한다', async () => {
+    const user = userEvent.setup();
+    const firstEmpty = saveProgress();
+    open('?d=medium&l=L3&s=555');
+    renderWithI18n(<App />);
+    expect(requests).toHaveLength(0);
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Shared puzzle' })).toBeTruthy();
+    expect(screen.getByText('You received a Medium puzzle. You also have a game in progress (Easy). What would you like to do?')).toBeTruthy();
+    // 묻는 동안 저장은 그대로 둔다.
+    expect(savedJson().values[firstEmpty]).toBe(9);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start shared puzzle' }));
+
+    await user.click(screen.getByRole('button', { name: 'Continue my game' }));
+    expect(requests).toHaveLength(0);
+    expect(cells()[firstEmpty]!.textContent).toBe('9');
+    expect(savedJson().values[firstEmpty]).toBe(9);
+  });
+
+  it('"받은 퍼즐 시작"은 하던 게임을 지우고 받은 퍼즐을 만든다', async () => {
+    const user = userEvent.setup();
+    saveProgress();
+    open('?d=hard&l=L5&s=31337');
+    renderWithI18n(<App />);
+    await user.click(screen.getByRole('button', { name: 'Start shared puzzle' }));
+    expect(requests.map((r) => [r.level, r.seed])).toEqual([['L5', 31337]]);
+    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+    await resolveLast(asLevel('L5', 31337));
+    expect(screen.getByText('Hard · Seed 31337')).toBeTruthy();
+  });
+
+  it('아무것도 하지 않은 게임이면 묻지 않고 받은 퍼즐을 시작한다', () => {
+    saveGame(toSavedGame('easy', createGame(easy)));
+    open('?d=medium&l=L3&s=555');
+    renderWithI18n(<App />);
+    expect(screen.queryByRole('heading', { name: 'Shared puzzle' })).toBeNull();
+    expect(requests.map((r) => r.seed)).toEqual([555]);
+  });
+
+  it('하던 게임이 바로 그 퍼즐이면 묻지 않고 이어서 한다', () => {
+    const firstEmpty = saveProgress();
+    open(`?d=easy&l=L2&s=${easy.seed}`);
+    renderWithI18n(<App />);
+    expect(requests).toHaveLength(0);
+    expect(cells()[firstEmpty]!.textContent).toBe('9');
+  });
+
+  it('잘못된 링크는 무시하고 평소처럼 시작한다', () => {
+    const firstEmpty = saveProgress();
+    open('?d=medium&l=L9&s=555');
+    renderWithI18n(<App />);
+    expect(requests).toHaveLength(0);
+    expect(cells()[firstEmpty]!.textContent).toBe('9');
+  });
+
+  describe('공유 버튼 (☰ 메뉴)', () => {
+    afterEach(() => {
+      for (const key of ['clipboard', 'share', 'canShare']) delete (window.navigator as unknown as Record<string, unknown>)[key];
+    });
+    /** userEvent.setup()이 navigator.clipboard를 자기 것으로 바꾸므로, 그 뒤에 브라우저 기능을 흉내 낸다. */
+    async function openShare(stub: (nav: Record<string, unknown>) => void) {
+      const user = userEvent.setup();
+      const nav: Record<string, unknown> = {};
+      stub(nav);
+      for (const [key, value] of Object.entries(nav)) {
+        Object.defineProperty(window.navigator, key, { configurable: true, value });
+      }
+      renderWithI18n(<App />);
+      await resolveLast(easy);
+      await user.click(screen.getByRole('button', { name: 'Menu' }));
+      return { user, button: screen.getByRole('button', { name: 'Share this puzzle' }) };
+    }
+    // 테스트에서는 Vite base가 '/'일 수 있으므로 BASE_URL로 기대값을 만든다. (배포 경로는 build로 확인)
+    const expectedUrl = `${window.location.origin}${import.meta.env.BASE_URL}?d=easy&l=L2&s=${easy.seed}`;
+
+    it('PC에서는 링크를 복사한다', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      const { user, button } = await openShare((nav) => {
+        nav.clipboard = { writeText };
+        nav.share = vi.fn(); // PC 브라우저에도 공유 기능은 있을 수 있다.
+      });
+      await user.click(button);
+      expect(writeText).toHaveBeenCalledWith(expectedUrl);
+      expect(screen.getByText('Link copied.')).toBeTruthy();
+    });
+
+    it('휴대폰에서는 시스템 공유 창을 쓴다', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      const writeText = vi.fn();
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query) => ({ matches: query === '(pointer: coarse)', media: query }) as MediaQueryList,
+      );
+      const { user, button } = await openShare((nav) => {
+        nav.share = share;
+        nav.canShare = () => true;
+        nav.clipboard = { writeText };
+      });
+      await user.click(button);
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: expectedUrl, title: 'Sudoum Sudoku' }));
+      expect(writeText).not.toHaveBeenCalled();
+    });
+
+    it('복사할 수 없으면 링크를 보여 준다', async () => {
+      const { user, button } = await openShare((nav) => {
+        nav.clipboard = { writeText: vi.fn().mockRejectedValue(new Error('denied')) };
+      });
+      await user.click(button);
+      expect((screen.getByRole('textbox', { name: 'Share link' }) as HTMLInputElement).value).toBe(expectedUrl);
+      expect(screen.getByText('Copy the link below to share it.')).toBeTruthy();
+    });
+
+    it('링크 옆 복사 버튼: 클립보드가 되면 복사하고 링크는 그대로 보여 준다', async () => {
+      const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined);
+      const { user, button } = await openShare((nav) => {
+        nav.clipboard = { writeText };
+      });
+      await user.click(button);
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(writeText).toHaveBeenLastCalledWith(expectedUrl);
+      expect(screen.getByText('Link copied.')).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copy' }));
+      expect(screen.getByRole('textbox', { name: 'Share link' })).toBeTruthy();
+    });
+
+    it('링크 옆 복사 버튼: 클립보드 API가 안 되면 링크를 선택해 execCommand로 복사한다', async () => {
+      const execCommand = vi.fn().mockReturnValue(true);
+      Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand });
+      const { user, button } = await openShare((nav) => {
+        nav.clipboard = { writeText: vi.fn().mockRejectedValue(new Error('denied')) };
+      });
+      await user.click(button);
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(execCommand).toHaveBeenCalledWith('copy');
+      // 복사에 성공하면 포커스는 누른 복사 버튼에 남는다.
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Copy' }));
+      expect(screen.getByText('Link copied.')).toBeTruthy();
+      delete (document as unknown as Record<string, unknown>).execCommand;
+    });
+
+    it('링크 옆 복사 버튼: 둘 다 안 되면 직접 복사하라는 안내를 유지한다', async () => {
+      Object.defineProperty(document, 'execCommand', { configurable: true, value: vi.fn().mockReturnValue(false) });
+      const { user, button } = await openShare((nav) => {
+        nav.clipboard = { writeText: vi.fn().mockRejectedValue(new Error('denied')) };
+      });
+      await user.click(button);
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(screen.getByText('Copy the link below to share it.')).toBeTruthy();
+      // 직접 복사해야 하므로 링크를 선택한 입력란에 포커스를 둔다.
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Share link' }));
+      delete (document as unknown as Record<string, unknown>).execCommand;
+    });
+
+    it('퍼즐을 만드는 동안은 공유할 수 없다', async () => {
+      const user = userEvent.setup();
+      renderWithI18n(<App />);
+      await user.click(screen.getByRole('button', { name: 'Menu' }));
+      expect((screen.getByRole('button', { name: 'Share this puzzle' }) as HTMLButtonElement).disabled).toBe(true);
+    });
+  });
+});
+
+describe('오늘의 퍼즐', () => {
+  beforeEach(() => {
+    // 날짜만 고정한다. (타이머는 그대로 두어 userEvent가 동작하게)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 28, 12, 0));
+  });
+
+  async function startDaily(name: string) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'New game' }));
+    await user.click(screen.getByRole('button', { name: 'Daily puzzle' }));
+    await user.click(screen.getByRole('button', { name }));
+    return user;
+  }
+
+  it('난이도를 고르면 오늘 날짜의 seed로 만들고, 오늘의 퍼즐로 저장한다', async () => {
+    renderWithI18n(<App />);
+    await resolveLast(easy);
+    await startDaily('Medium');
+    expect(requests.at(-1)).toMatchObject({ level: 'L3', seed: dailySeed('2026-11-28', 'medium') });
+    await resolveLast(asLevel('L3', dailySeed('2026-11-28', 'medium')));
+    expect(screen.getByText('Daily · Medium')).toBeTruthy();
+    expect(savedJson().daily).toBe('2026-11-28');
+    expect(savedJson().difficulty).toBe('medium');
+  });
+
+  it('지금 하고 있는 오늘의 퍼즐을 다시 고르면 처음부터 만들지 않는다', async () => {
+    renderWithI18n(<App />);
+    await resolveLast(easy);
+    await startDaily('Easy');
+    await resolveLast(asLevel('L2', dailySeed('2026-11-28', 'easy')));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'New game' }));
+    // 오늘의 퍼즐을 하는 중이면 메뉴가 오늘의 퍼즐 쪽으로 열린다.
+    expect(screen.getByRole('button', { name: 'Daily puzzle' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: /^Easy/ }));
+    expect(requests).toHaveLength(2);
+  });
+
+  it('완성하면 완료로 기록하고 연속 일수를 보여 준다', async () => {
+    localStorage.setItem('sudoum.daily', JSON.stringify({ version: 1, completed: { '2026-11-27': ['hard'] } }));
+    renderWithI18n(<App />);
+    await resolveLast(easy);
+    await startDaily('Easy');
+    const puzzle = asLevel('L2', dailySeed('2026-11-28', 'easy'));
+    await resolveLast(puzzle);
+    solve(puzzle);
+    expect(screen.getByText('Daily puzzle solved! Streak: 2 days.')).toBeTruthy();
+    expect(loadDailyRecord()).toEqual({ '2026-11-28': ['easy'], '2026-11-27': ['hard'] });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'New game' }));
+    expect(screen.getByText('Streak: 2 days')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Easy/ }).textContent).toContain('Done');
+    expect(screen.getByRole('button', { name: /^Medium/ }).textContent).not.toContain('Done');
+  });
+
+  it('일반 퍼즐을 완성해도 오늘의 퍼즐 기록은 바뀌지 않는다', async () => {
+    renderWithI18n(<App />);
+    await resolveLast(easy);
+    solve(easy);
+    expect(screen.getByText('Solved! Well done.')).toBeTruthy();
+    expect(localStorage.getItem('sudoum.daily')).toBeNull();
+  });
+
+  it('저장된 오늘의 퍼즐을 이어서 하면 오늘의 퍼즐로 보여 준다', () => {
+    saveGame(toSavedGame('easy', createGame(easy), '2026-11-28'));
+    renderWithI18n(<App />);
+    expect(screen.getByText('Daily · Easy')).toBeTruthy();
   });
 });

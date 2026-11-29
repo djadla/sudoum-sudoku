@@ -17,6 +17,20 @@ const ko = {
     themeDark: '다크',
     close: '메뉴 닫기',
   },
+  share: {
+    button: '이 퍼즐 공유',
+    text: '{difficulty} 스도쿠 퍼즐을 풀어 보세요!',
+    copied: '링크를 복사했습니다.',
+    manual: '아래 링크를 복사해 보내세요.',
+    link: '공유 링크',
+    copy: '복사',
+  },
+  shared: {
+    title: '공유받은 퍼즐',
+    body: '{difficulty} 퍼즐을 받았습니다. 하던 {current} 게임이 있는데 어떻게 할까요?',
+    start: '받은 퍼즐 시작',
+    continue: '하던 게임 계속',
+  },
   board: {
     label: '스도쿠 보드',
     cellGiven: '{row}행 {col}열: {value}, 주어진 숫자',
@@ -52,6 +66,7 @@ const ko = {
     playTitle: '플레이',
     play1: '칸을 선택한 뒤 숫자 패드를 누르거나 키보드로 숫자를 입력합니다.',
     play2: '메모를 켜면 후보 숫자를 작게 적어 둘 수 있습니다. 숫자를 넣으면 같은 행·열·박스의 같은 숫자 메모는 자동으로 지워집니다.',
+    play8: '새 게임의 "오늘의 퍼즐"은 날마다 난이도별로 하나씩 같은 퍼즐이 나옵니다. 완료하면 표시가 붙고 연속 일수가 쌓입니다. ☰ 메뉴의 "이 퍼즐 공유"로 지금 퍼즐을 다른 사람에게 보낼 수 있습니다.',
     play7: '후보를 켜면 빈칸마다 같은 행·열·박스에 아직 없는 숫자를 흐리게 보여 줍니다. 직접 적은 메모가 있는 칸은 메모를 보여 주며, 메모는 바뀌지 않습니다.',
     play3: '같은 행·열·박스에 겹친 숫자는 빨간색, 물결 밑줄, 빗금 무늬로 표시됩니다.',
     play4: '실행 취소와 다시 하기로 앞뒤로 오갈 수 있습니다. 진행 상황은 이 브라우저에 자동으로 저장됩니다.',
@@ -243,6 +258,11 @@ const ko = {
     title: '난이도 선택',
     current: '현재',
     cancel: '취소',
+    modeLabel: '퍼즐 종류',
+    random: '새 퍼즐',
+    daily: '오늘의 퍼즐',
+    done: '완료',
+    streak: '연속 {days}일',
   },
   difficulty: {
     easy: '쉬움',
@@ -256,9 +276,11 @@ const ko = {
     generating: '퍼즐을 만드는 중입니다 ({difficulty})…',
     failed: '퍼즐을 만들지 못했습니다.',
     retry: '다시 시도',
+    dailySolved: '오늘의 퍼즐 완성! 연속 {days}일째입니다.',
   },
   puzzle: {
     meta: '{difficulty} · 시드 {seed}',
+    dailyMeta: '오늘의 퍼즐 · {difficulty}',
   },
 } satisfies Messages;
 

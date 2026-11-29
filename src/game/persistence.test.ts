@@ -3,13 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPuzzle } from '../engine/puzzle';
 import {
   CANDIDATES_KEY,
+  DAILY_KEY,
   DIFFICULTY_KEY,
   SAVE_KEY,
   clearSavedGame,
+  loadDailyRecord,
   loadDifficulty,
   loadSavedGame,
   loadShowCandidates,
   parseSavedGame,
+  saveDailyCompleted,
   saveDifficulty,
   saveGame,
   saveShowCandidates,
@@ -82,7 +85,10 @@ describe('parseSavedGame', () => {
   it.each<[string, unknown]>([
     ['null', null],
     ['배열', []],
-    ['모르는 버전', mutate((raw) => (raw.version = 3))],
+    ['모르는 버전', mutate((raw) => (raw.version = 4))],
+    ['오늘의 퍼즐 날짜가 형식에 맞지 않음', mutate((raw) => (raw.daily = '2026-2-30'))],
+    ['오늘의 퍼즐 날짜가 없는 날짜', mutate((raw) => (raw.daily = '2026-02-30'))],
+    ['오늘의 퍼즐 날짜가 빠짐', mutate((raw) => delete raw.daily)],
     ['남은 힌트가 음수', mutate((raw) => (raw.hintsLeft = -1))],
     ['남은 힌트가 난이도 허용치보다 많음', mutate((raw) => (raw.hintsLeft = 1))],
     ['남은 힌트가 정수가 아님', mutate((raw) => (raw.hintsLeft = 0.5))],
@@ -112,18 +118,35 @@ describe('저장 형식 버전', () => {
     const hard = { ...puzzle, difficulty: 'L5' as const };
     const state = gameReducer(createGame(hard, 3), { type: 'useHint' });
     const parsed = parseSavedGame(roundTrip(toSavedGame('hard', state)))!;
-    expect(parsed.version).toBe(2);
+    expect(parsed.version).toBe(3);
     expect(parsed.hintsLeft).toBe(2);
+  });
+
+  it('오늘의 퍼즐 날짜를 저장하고 읽는다 (일반 게임은 null)', () => {
+    expect(parseSavedGame(roundTrip(toSavedGame('easy', playedState())))!.daily).toBeNull();
+    expect(parseSavedGame(roundTrip(toSavedGame('easy', playedState(), '2026-11-28')))!.daily).toBe('2026-11-28');
+  });
+
+  it('버전 2 저장은 일반 게임으로 읽는다', () => {
+    const raw = mutate((r) => {
+      r.version = 2;
+      delete r.daily;
+    });
+    const parsed = parseSavedGame(raw)!;
+    expect(parsed.version).toBe(3);
+    expect(parsed.daily).toBeNull();
   });
 
   it('버전 1 저장(M2b)은 남은 힌트를 그 난이도의 전체 횟수로 채워 읽는다', () => {
     const raw = mutate((r) => {
       r.version = 1;
       delete r.hintsLeft;
+      delete r.daily;
     });
     const parsed = parseSavedGame(raw)!;
     expect(parsed).not.toBeNull();
-    expect(parsed.version).toBe(2);
+    expect(parsed.version).toBe(3);
+    expect(parsed.daily).toBeNull();
     expect(parsed.hintsLeft).toBe(0); // 쉬움은 0회
   });
 });
@@ -187,6 +210,30 @@ describe('저장소 입출력', () => {
     expect(localStorage.getItem(CANDIDATES_KEY)).toBeNull();
   });
 
+  it('오늘의 퍼즐 완료를 날짜별로 기록하고, 같은 난이도는 한 번만 넣는다', () => {
+    expect(loadDailyRecord()).toEqual({});
+    saveDailyCompleted('2026-11-28', 'hard');
+    saveDailyCompleted('2026-11-28', 'easy');
+    saveDailyCompleted('2026-11-28', 'hard');
+    expect(saveDailyCompleted('2026-11-27', 'master')).toEqual({ '2026-11-28': ['easy', 'hard'], '2026-11-27': ['master'] });
+    expect(loadDailyRecord()).toEqual({ '2026-11-28': ['easy', 'hard'], '2026-11-27': ['master'] });
+  });
+
+  it('오늘의 퍼즐 기록의 잘못된 항목은 건너뛰고 나머지는 읽는다', () => {
+    localStorage.setItem(
+      DAILY_KEY,
+      JSON.stringify({
+        version: 1,
+        completed: { '2026-11-28': ['easy', 'insane'], 'yesterday': ['easy'], '2026-11-27': 'easy', '2026-11-26': [] },
+      }),
+    );
+    expect(loadDailyRecord()).toEqual({ '2026-11-28': ['easy'] });
+    localStorage.setItem(DAILY_KEY, '{broken');
+    expect(loadDailyRecord()).toEqual({});
+    localStorage.setItem(DAILY_KEY, JSON.stringify({ version: 2, completed: { '2026-11-28': ['easy'] } }));
+    expect(loadDailyRecord()).toEqual({});
+  });
+
   it('저장소를 쓸 수 없어도 예외를 던지지 않는다', () => {
     vi.stubGlobal('window', {
       get localStorage(): Storage {
@@ -197,6 +244,8 @@ describe('저장소 입출력', () => {
     expect(() => clearSavedGame()).not.toThrow();
     expect(() => saveDifficulty('hard')).not.toThrow();
     expect(() => saveShowCandidates(true)).not.toThrow();
+    expect(() => saveDailyCompleted('2026-11-28', 'easy')).not.toThrow();
+    expect(loadDailyRecord()).toEqual({});
     expect(loadShowCandidates()).toBe(false);
     expect(loadSavedGame()).toBeNull();
     expect(loadDifficulty()).toBeNull();

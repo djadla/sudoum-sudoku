@@ -1,4 +1,4 @@
-import type { PuzzleLevel } from '../engine/difficulty';
+import type { Difficulty } from 'sudoku-core';
 import type { Puzzle } from '../engine/types';
 import type { GenerateRequest, GenerateResponse } from './protocol';
 
@@ -30,7 +30,7 @@ async function generateInline(request: GenerateRequest): Promise<Puzzle> {
  * 한 번에 하나만 만든다. 진행 중에 새로 요청하면 Worker를 종료해 이전 생성을 멈추고
  * 이전 요청은 GenerationCancelledError로 끝낸다.
  */
-export function generatePuzzle(level: PuzzleLevel, seed: number): Promise<Puzzle> {
+export function generatePuzzle(level: Difficulty, seed: number): Promise<Puzzle> {
   const request: GenerateRequest = { type: 'generate', id: nextId++, level, seed };
 
   if (pending) {

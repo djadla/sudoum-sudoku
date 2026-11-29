@@ -1,4 +1,4 @@
-import type { PuzzleLevel } from '../engine/difficulty';
+import type { Difficulty } from 'sudoku-core';
 import type { HintView } from '../engine/hintTypes';
 import type { Puzzle } from '../engine/types';
 
@@ -8,7 +8,8 @@ import type { Puzzle } from '../engine/types';
 export interface GenerateRequest {
   readonly type: 'generate';
   readonly id: number;
-  readonly level: PuzzleLevel;
+  // 공유 링크는 이전 대응표의 레벨도 담을 수 있다. (ADR-0004)
+  readonly level: Difficulty;
   readonly seed: number;
 }
 

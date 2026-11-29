@@ -43,6 +43,11 @@ export function levelOf(id: DifficultyId): PuzzleLevel {
   return DIFFICULTY_LEVELS[id];
 }
 
+/** 그 난이도의 지금 레벨이거나 이전 대응표의 레벨인지. (저장된 게임·공유 링크를 읽을 때 쓴다) */
+export function isLevelOf(id: DifficultyId, level: unknown): level is Difficulty {
+  return level === DIFFICULTY_LEVELS[id] || (LEGACY_DIFFICULTY_LEVELS[id] as readonly unknown[]).includes(level);
+}
+
 /** 퍼즐당 힌트 횟수. (ADR-0003) */
 export const HINT_ALLOWANCE: Record<DifficultyId, number> = {
   easy: 0,

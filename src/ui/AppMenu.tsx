@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { loadTheme, saveTheme, type ThemePreference } from '../game/persistence';
+import type { SharedPuzzle } from '../game/share';
 import { useI18n } from '../i18n/I18nProvider';
 import { LanguageSelect } from './LanguageSelect';
+import { ShareButton } from './ShareButton';
 
 const THEMES = [
   { id: 'system', label: 'menu.themeSystem' },
@@ -17,10 +19,10 @@ export function applyTheme(theme: ThemePreference): void {
 
 /**
  * 헤더의 ☰ 메뉴. 좁은 화면에서 헤더에 버튼을 계속 늘리지 않도록 설정을 한곳에 모은다.
- * (지금은 언어·화면 테마, 이후 공유·기록이 들어온다)
+ * (지금은 퍼즐 공유·언어·화면 테마, 이후 기록이 들어온다)
  * 열면 선택된 화면 테마로 포커스를 옮기고, Esc로 닫으면 ☰ 버튼으로 돌려준다. (바깥 클릭으로 닫으면 누른 곳에 포커스가 간다)
  */
-export function AppMenu() {
+export function AppMenu({ share = null }: { readonly share?: SharedPuzzle | null }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<ThemePreference>(loadTheme);
@@ -93,6 +95,7 @@ export function AppMenu() {
           <p id={titleId} className="new-game-title">
             {t('menu.title')}
           </p>
+          <ShareButton puzzle={share} />
           <LanguageSelect />
           <fieldset className="theme-choice">
             <legend>{t('menu.theme')}</legend>

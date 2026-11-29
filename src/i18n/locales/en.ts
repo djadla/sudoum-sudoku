@@ -17,6 +17,20 @@ const en = {
     themeDark: 'Dark',
     close: 'Close menu',
   },
+  share: {
+    button: 'Share this puzzle',
+    text: 'Try this {difficulty} Sudoku puzzle!',
+    copied: 'Link copied.',
+    manual: 'Copy the link below to share it.',
+    link: 'Share link',
+    copy: 'Copy',
+  },
+  shared: {
+    title: 'Shared puzzle',
+    body: 'You received a {difficulty} puzzle. You also have a game in progress ({current}). What would you like to do?',
+    start: 'Start shared puzzle',
+    continue: 'Continue my game',
+  },
   board: {
     label: 'Sudoku board',
     cellGiven: 'Row {row}, column {col}: {value}, given',
@@ -52,6 +66,7 @@ const en = {
     playTitle: 'Playing',
     play1: 'Select a cell, then tap a number on the pad or type it.',
     play2: 'Turn on Notes to pencil in candidate numbers. Entering a number removes the same note from its row, column and box.',
+    play8: 'Pick "Daily puzzle" under New game to get the same puzzle as everyone else, one per difficulty each day. Solved puzzles are checked off and build your streak. Use "Share this puzzle" in the ☰ menu to send your current puzzle to someone.',
     play7: 'Turn on Candidates to see, in every empty cell, the numbers not yet used in its row, column and box. Your own notes take priority and are never changed.',
     play3: 'Duplicate numbers in a row, column or box are marked with red, a wavy underline and stripes.',
     play4: 'Use Undo and Redo to step back and forth. Your progress is saved automatically in this browser.',
@@ -243,6 +258,11 @@ const en = {
     title: 'Choose difficulty',
     current: 'current',
     cancel: 'Cancel',
+    modeLabel: 'Puzzle type',
+    random: 'New puzzle',
+    daily: 'Daily puzzle',
+    done: 'Done',
+    streak: 'Streak: {days} days',
   },
   difficulty: {
     easy: 'Easy',
@@ -256,9 +276,11 @@ const en = {
     generating: 'Creating a puzzle ({difficulty})…',
     failed: 'Could not create a puzzle.',
     retry: 'Try again',
+    dailySolved: 'Daily puzzle solved! Streak: {days} days.',
   },
   puzzle: {
     meta: '{difficulty} · Seed {seed}',
+    dailyMeta: 'Daily · {difficulty}',
   },
 } as const;
 

@@ -942,7 +942,7 @@ button:disabled {
   top: calc(100% + 6px);
   right: 0;
   z-index: 10;
-  width: 220px;
+  width: 240px;
   padding: 12px;
   border: 1px solid var(--line-thin);
   border-radius: 10px;
@@ -974,6 +974,97 @@ button:disabled {
 .new-game-cancel {
   width: 100%;
   color: var(--muted);
+}
+
+/* 새 퍼즐 / 오늘의 퍼즐 전환 */
+.game-mode {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.game-mode .tool {
+  min-height: 36px;
+  padding: 4px 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.daily-streak {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ☰ 메뉴의 공유 */
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.share-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.share-status:empty {
+  display: none;
+}
+
+.share-link-row {
+  display: flex;
+  gap: 6px;
+}
+
+/* .tool.compact의 좌우 여백(12px)을 덮어써야 아이콘이 줄어들지 않는다. */
+.tool.share-copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+}
+
+.share-copy svg {
+  flex: none;
+}
+
+.share-link {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-thin);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+.share-link:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 공유 링크를 열었을 때 하던 게임과 받은 퍼즐 중 고르기 (보드 자리) */
+.board-placeholder.shared-prompt {
+  padding: 16px;
+  color: var(--fg);
+}
+
+.shared-prompt h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.shared-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 260px);
 }
 
 /* 퍼즐을 만드는 동안·실패했을 때 보드 자리를 채운다. (레이아웃이 흔들리지 않게 보드와 같은 크기) */

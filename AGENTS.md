@@ -32,16 +32,19 @@
 - 기술: React, Vite, TypeScript, pnpm, Vitest. 퍼즐 엔진은 `sudoku-core`(MIT).
 - 배포: GitHub Actions가 빌드·테스트 후 Pages에 배포한다. 빌드 결과물(`dist/`)은 커밋하지 않는다. ([ADR-0001](docs/adr/ADR-0001-deployment-method.md))
 - 화면 언어: 한국어·영어를 지원하고, 다른 언어를 추가할 수 있는 구조로 만든다. 화면 문자열을 컴포넌트에 직접 쓰지 않는다. ([ADR-0002](docs/adr/ADR-0002-i18n-structure.md))
-- 요구사항 원문: [docs/CLAUDE_HANDOFF.md](docs/CLAUDE_HANDOFF.md)
+- 기능 목록은 [README.md](README.md), 주요 결정은 [docs/adr/](docs/adr/)에 있다. 초기 요구사항 문서(`docs/CLAUDE_HANDOFF.md`)는 모두 반영되어 v1.0.0에서 지웠다. ([원문 이력](https://github.com/djadla/sudoum-sudoku/blob/e738d6b/docs/CLAUDE_HANDOFF.md))
 
 ### 디렉터리 구조
 
 ```
 src/
-  engine/   퍼즐 생성·검증·힌트. sudoku-core를 감싸는 계층. React에 의존하지 않는다
-  game/     게임 상태 (보드, 메모, 선택 칸, 실행 취소·다시 하기)
-  ui/       화면 컴포넌트
+  App.tsx   시작 흐름(이어하기·공유 링크·오늘의 퍼즐), 타이머·기록 연결
+  engine/   퍼즐 생성·검증·힌트·난이도·seed. sudoku-core를 감싸는 계층. React에 의존하지 않는다
+  game/     게임 상태(보드, 메모, 선택 칸, 실행 취소), 저장, 오늘의 퍼즐, 공유 링크, 스톱워치, 기록
+  i18n/     다국어 리소스(locales/)와 번역 함수
+  ui/       화면 컴포넌트 (guide/: 도움말의 움직이는 풀이 설명)
   workers/  퍼즐 생성·힌트 계산 Web Worker
+  test/     테스트 공용 도구 (테스트 파일은 원본 옆에 *.test.ts(x)로 둔다)
 docs/
   adr/      아키텍처 결정 기록
 .github/workflows/deploy.yml  CI 및 Pages 배포

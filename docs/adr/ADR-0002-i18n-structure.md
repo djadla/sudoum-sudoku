@@ -2,7 +2,7 @@
 
 - 상태: 승인됨 (2026-11-24)
 - 날짜: 2026-11-24
-- 관련 문서: [ADR-0001 배포 방식](ADR-0001-deployment-method.md), [CLAUDE_HANDOFF.md](../CLAUDE_HANDOFF.md)
+- 관련 문서: [ADR-0001 배포 방식](ADR-0001-deployment-method.md), [CLAUDE_HANDOFF.md](https://github.com/djadla/sudoum-sudoku/blob/e738d6b/docs/CLAUDE_HANDOFF.md) (v1.0.0에서 삭제, 이력 링크)
 
 ## 맥락
 

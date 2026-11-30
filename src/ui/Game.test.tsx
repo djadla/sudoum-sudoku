@@ -208,12 +208,11 @@ describe('Game', () => {
     expect(cells.some((cell) => cell.hasAttribute('data-conflict'))).toBe(false);
   });
 
-  it('실행 취소·다시 하기 버튼과 단축키로 입력을 되돌린다', async () => {
+  it('실행 취소는 버튼과 단축키로, 다시 하기는 단축키로만 한다 (다시 하기 버튼은 없다)', async () => {
     const { user, cells } = setup();
     const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
-    const redo = screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement;
+    expect(screen.queryByRole('button', { name: 'Redo' })).toBeNull();
     expect(undo.disabled).toBe(true);
-    expect(redo.disabled).toBe(true);
 
     await user.click(cells[firstEmpty]!);
     await user.keyboard(String(wrong));
@@ -221,15 +220,26 @@ describe('Game', () => {
 
     await user.click(undo);
     expect(cells[firstEmpty]!.textContent).toBe('');
-    expect(redo.disabled).toBe(false);
 
-    await user.click(redo);
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
     expect(cells[firstEmpty]!.textContent).toBe(String(wrong));
 
     await user.keyboard('{Control>}z{/Control}');
     expect(cells[firstEmpty]!.textContent).toBe('');
     await user.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}');
     expect(cells[firstEmpty]!.textContent).toBe(String(wrong));
+  });
+
+  it('도구 줄은 실행 취소·지우기·메모·후보·힌트 순서다', () => {
+    setup();
+    const tools = document.querySelector('.tools')!;
+    expect([...tools.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      '↶Undo',
+      'Erase',
+      'Notes Off',
+      'Candidates Cands Off',
+      'Hint 0',
+    ]);
   });
 
   it('후보 보기를 켜면 메모가 없는 빈칸에 후보를 흐리게 보여 주고, 숫자를 넣으면 다시 계산한다', async () => {

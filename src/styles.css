@@ -708,17 +708,28 @@ kbd {
 }
 
 .game-bar .meta {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
+  line-height: 1.25;
+  word-break: keep-all;
 }
 
-.hint-slot {
-  display: contents;
+.meta-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
 }
 
-.hint-button {
-  white-space: nowrap;
+/* 경과 시간: 숫자 폭을 고정해 1초마다 옆 버튼이 흔들리지 않게 한다. */
+.timer {
+  flex: none;
+  color: var(--fg);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
+
 
 /* 메모: 칸 안의 3×3 작은 숫자 */
 .notes {
@@ -758,6 +769,12 @@ kbd {
 
 .solved p {
   margin: 0;
+}
+
+.solved .solved-note {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 /* 조작 */
@@ -852,8 +869,9 @@ kbd {
     display: inline;
   }
 
-  /* 켬/끔이 있는 버튼(메모·후보)은 이름 아래에 켬/끔을 작게 두 줄로 표시해 폭을 넘치지 않게 한다. */
-  .tools .tool[aria-pressed] {
+  /* 켬/끔이 있는 버튼(메모·후보)과 힌트는 이름 아래에 켬/끔·남은 횟수를 작게 두 줄로 표시해 폭을 넘치지 않게 한다. */
+  .tools .tool[aria-pressed],
+  .tools .hint-button {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -862,7 +880,8 @@ kbd {
     line-height: 1.1;
   }
 
-  .tools .tool[aria-pressed] .tool-state {
+  .tools .tool[aria-pressed] .tool-state,
+  .tools .hint-button .tool-state {
     font-size: 11px;
   }
 
@@ -1003,6 +1022,28 @@ button:disabled {
   gap: 6px;
 }
 
+/* ☰ 메뉴의 켬/끔 (타이머 표시) */
+.menu-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.menu-switch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.menu-switch input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .share-status {
   margin: 0;
   color: var(--muted);
@@ -1109,4 +1150,70 @@ button:disabled {
   .hint-keys {
     display: none;
   }
+}
+
+/* 기록 대화상자 (도움말 대화상자 스타일을 함께 쓴다) */
+.stats-table-wrap {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line-thin);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 머리글은 좁은 화면에서 두 줄까지 허용해 표가 가로로 넘치지 않게 한다. ("최고 / 기록") */
+.stats-table thead th {
+  white-space: normal;
+  word-break: keep-all;
+  vertical-align: bottom;
+}
+
+.stats-table th:first-child {
+  text-align: left;
+}
+
+.stats-table thead th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stats-table tbody th {
+  font-weight: 600;
+}
+
+.stats-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.stats-confirm p {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.stats-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tool.danger {
+  border-color: var(--conflict-fg);
+  color: var(--conflict-fg);
 }

@@ -18,7 +18,7 @@ interface HintPanelProps {
 
 /**
  * 힌트 설명 영역. 숫자 패드 자리에 대신 보여 주어 화면 높이를 늘리지 않는다.
- * 새 내용은 화면 낭독기가 읽도록 aria-live로 알리고, 힌트가 나오면 "적용" 버튼에 포커스를 준다.
+ * 새 내용은 화면 낭독기가 읽도록 aria-live로 알리고, 힌트가 나오면 "적용" 버튼, 그 밖에는 "닫기"에 포커스를 준다.
  */
 export function HintPanel({ state, onApply, onClose, onLearn }: HintPanelProps) {
   const { t } = useI18n();
@@ -30,8 +30,9 @@ export function HintPanel({ state, onApply, onClose, onLearn }: HintPanelProps) 
   // 포커스를 다시 빼앗아 키 입력이 보드로 가지 않는다)
   const contentKey = state.status === 'shown' ? `shown:${state.text.title}:${state.text.body}` : state.status;
   useEffect(() => {
+    // 힌트 버튼은 숫자 패드와 함께 가려지므로, 찾는 중에도 닫기 버튼에 포커스를 둔다.
     if (contentKey.startsWith('shown:')) applyRef.current?.focus();
-    else if (contentKey !== 'thinking') closeRef.current?.focus();
+    else closeRef.current?.focus();
   }, [contentKey]);
 
   return (

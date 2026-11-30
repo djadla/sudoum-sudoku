@@ -21,6 +21,7 @@ const PLAY = [
   'guide.play6',
   'guide.play7',
   'guide.play8',
+  'guide.play9',
 ] as const satisfies readonly MessageKey[];
 const KEYS = [
   ['guide.keyDigits', 'guide.keyDigitsDesc'],

@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HintView } from '../engine/hintTypes';
 import { createPuzzle } from '../engine/puzzle';
@@ -23,13 +22,7 @@ vi.mock('../workers/requestHint', async (importOriginal) => {
 const puzzle = createPuzzle('L2', 4242);
 
 function Harness({ hints }: { hints: number }) {
-  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
-  return (
-    <>
-      <div ref={setSlot} />
-      <Game initialState={createGame(puzzle, hints)} hintSlot={slot} />
-    </>
-  );
+  return <Game initialState={createGame(puzzle, hints)} />;
 }
 
 const hintButton = () => screen.getByRole('button', { name: /^Hint \d$/ }) as HTMLButtonElement;
@@ -44,13 +37,17 @@ afterEach(() => {
 });
 
 describe('Game 힌트 (계산 결과 제어)', () => {
-  it('계산하는 동안 안내를 보여 주고 버튼을 막는다', async () => {
+  it('계산하는 동안 안내를 보여 주고, 가려진 힌트 버튼 대신 닫기 버튼에 포커스를 둔다', async () => {
     const user = userEvent.setup();
     renderWithI18n(<Harness hints={2} />);
     await user.click(hintButton());
     expect(screen.getByRole('region').textContent).toContain('Finding a hint');
-    expect(hintButton().disabled).toBe(true);
-    expect(hintButton().textContent).toBe('Hint 2'); // 아직 쓰지 않았다
+    // 힌트 버튼은 숫자 패드와 함께 패널에 가려져 다시 누를 수 없다.
+    expect(screen.queryByRole('button', { name: /^Hint \d$/ })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+    // 닫으면 아직 쓰지 않은 횟수 그대로다.
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(hintButton().textContent).toBe('Hint 2');
   });
 
   it('적용할 힌트가 없으면 안내만 하고 횟수를 쓰지 않는다', async () => {
@@ -59,8 +56,9 @@ describe('Game 힌트 (계산 결과 제어)', () => {
     await user.click(hintButton());
     await act(async () => pending[0]!.resolve(null));
     expect(screen.getByRole('region').textContent).toContain('No hint is available');
-    expect(hintButton().textContent).toBe('Hint 2');
     expect(within(screen.getByRole('region')).queryByRole('button', { name: 'Apply' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(hintButton().textContent).toBe('Hint 2');
   });
 
   it('계산에 실패하면 안내하고 횟수를 쓰지 않는다', async () => {
@@ -70,6 +68,7 @@ describe('Game 힌트 (계산 결과 제어)', () => {
     await user.click(hintButton());
     await act(async () => pending[0]!.reject(new Error('boom')));
     expect(screen.getByRole('region').textContent).toContain('Could not find a hint');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(hintButton().textContent).toBe('Hint 1');
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { peersOf } from '../engine/grid';
+import { candidateMask, peersOf } from '../engine/grid';
 import { createPuzzle } from '../engine/puzzle';
 import {
   HISTORY_LIMIT,
@@ -128,6 +128,60 @@ describe('메모', () => {
     expect(state.notes[firstEmpty]).toBe(0);
     expect(hasNote(state.notes[peer]!, answer)).toBe(false);
     expect(hasNote(state.notes[peer]!, 1 === answer ? 2 : 1)).toBe(true);
+  });
+});
+
+describe('후보 보기를 켠 채 메모 입력 (후보에서 시작)', () => {
+  // 후보가 두 개 이상이고, 후보가 아닌 숫자도 있는 빈칸
+  const cell = puzzle.givens.findIndex((value, index) => {
+    if (value !== 0) return false;
+    const count = noteDigits(candidateMask(puzzle.givens, index)).length;
+    return count >= 2 && count < 9;
+  });
+  const candidates = noteDigits(candidateMask(puzzle.givens, cell));
+  const [removed] = candidates as [number];
+  const added = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => !candidates.includes(d))!;
+  const start = (...actions: GameAction[]) =>
+    run({ type: 'toggleCandidates' }, { type: 'select', index: cell }, { type: 'toggleNoteMode' }, ...actions);
+
+  it('후보에 있던 숫자를 누르면 나머지 후보가 메모로 남는다', () => {
+    const state = start({ type: 'input', digit: removed });
+    expect(noteDigits(state.notes[cell]!)).toEqual(candidates.filter((d) => d !== removed));
+  });
+
+  it('후보에 없던 숫자를 누르면 후보에 그 숫자를 더한 메모가 된다', () => {
+    const state = start({ type: 'input', digit: added });
+    expect(noteDigits(state.notes[cell]!)).toEqual([...candidates, added].sort());
+  });
+
+  it('메모로 바뀐 뒤에는 보통 메모처럼 켜고 끈다', () => {
+    const state = start({ type: 'input', digit: removed }, { type: 'input', digit: removed });
+    expect(noteDigits(state.notes[cell]!)).toEqual(candidates);
+  });
+
+  it('숫자를 누르기 전에는 메모로 바꾸지 않는다 (칸 선택·메모 모드만으로는 그대로)', () => {
+    expect(start().notes[cell]).toBe(0);
+  });
+
+  it('실행 취소 한 번이면 메모가 없는(후보만 보이는) 상태로 돌아간다', () => {
+    const state = gameReducer(start({ type: 'input', digit: removed }), { type: 'undo' });
+    expect(state.notes[cell]).toBe(0);
+  });
+
+  it('직접 적은 메모가 있는 칸은 그 메모에서 시작한다', () => {
+    const state = run(
+      { type: 'select', index: cell },
+      { type: 'toggleNoteMode' },
+      { type: 'input', digit: added },
+      { type: 'toggleCandidates' },
+      { type: 'input', digit: removed },
+    );
+    expect(noteDigits(state.notes[cell]!)).toEqual([added, removed].sort());
+  });
+
+  it('후보 보기가 꺼져 있으면 빈 메모에서 시작한다 (지금과 같음)', () => {
+    const state = run({ type: 'select', index: cell }, { type: 'toggleNoteMode' }, { type: 'input', digit: removed });
+    expect(noteDigits(state.notes[cell]!)).toEqual([removed]);
   });
 });
 

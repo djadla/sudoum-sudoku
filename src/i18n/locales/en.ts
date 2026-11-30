@@ -69,7 +69,7 @@ const en = {
     play2: 'Turn on Notes to pencil in candidate numbers. Entering a number removes the same note from its row, column and box.',
     play8: 'Pick "Daily puzzle" under New game to get the same puzzle as everyone else, one per difficulty each day. Solved puzzles are checked off and build your streak. Use "Share this puzzle" in the ☰ menu to send your current puzzle to someone.',
     play9: 'The timer above the board pauses when you leave the page or switch tabs. You can hide it from the ☰ menu (time is still tracked), and see solved counts, best and average times per difficulty under "Statistics".',
-    play7: 'Turn on Candidates to see, in every empty cell, the numbers not yet used in its row, column and box. Your own notes take priority and are never changed.',
+    play7: 'Turn on Candidates to see, in every empty cell, the numbers not yet used in its row, column and box. Your own notes take priority and are never changed. In a cell showing only candidates, pressing a number in Notes mode turns the candidates into notes and removes or adds that number.',
     play3: 'Duplicate numbers in a row, column or box are marked with red, a wavy underline and stripes.',
     play4: 'Use Undo (↶) to take back a move. To redo, press Ctrl/⌘+Shift+Z on a keyboard. Your progress is saved automatically in this browser.',
     play5: 'Choose New game to pick a difficulty from Easy to Master.',

@@ -77,11 +77,14 @@ export function commonHouse(cells: readonly number[]): House | null {
  * 숫자가 있는 칸은 0이다. 규칙만으로 계산하는 기본 후보이며, 풀이 기법으로 더 좁히지는 않는다.
  */
 export function candidateMasks(values: Grid): number[] {
+  return values.map((_, index) => candidateMask(values, index));
+}
+
+/** 칸 하나의 기본 후보. (candidateMasks와 같은 계산) */
+export function candidateMask(values: Grid, index: number): number {
+  if (values[index] !== 0) return 0;
   const ALL = 0b11_1111_1110;
-  return values.map((value, index) => {
-    if (value !== 0) return 0;
-    let used = 0;
-    for (const peer of peersOf(index)) used |= 1 << values[peer]!;
-    return ALL & ~used;
-  });
+  let used = 0;
+  for (const peer of peersOf(index)) used |= 1 << values[peer]!;
+  return ALL & ~used;
 }

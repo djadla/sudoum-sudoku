@@ -1,7 +1,7 @@
 {
   "name": "sudoum-sudoku",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "브라우저에서 동작하는 정적 스도쿠 게임. GitHub Pages로 배포한다.",
   "license": "MIT",
   "type": "module",

@@ -35,7 +35,6 @@ pnpm preview    # 빌드 결과 미리 보기
 
 ## 문서
 
-- [요구사항 핸드오프](docs/CLAUDE_HANDOFF.md)
 - [ADR 목록](docs/adr/)
 
 ## 라이선스

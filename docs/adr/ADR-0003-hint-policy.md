@@ -2,7 +2,7 @@
 
 - 상태: 승인됨 (2026-11-25)
 - 날짜: 2026-11-25
-- 관련 문서: [ADR-0002 다국어 구조](ADR-0002-i18n-structure.md), [CLAUDE_HANDOFF.md](../CLAUDE_HANDOFF.md)
+- 관련 문서: [ADR-0002 다국어 구조](ADR-0002-i18n-structure.md), [CLAUDE_HANDOFF.md](https://github.com/djadla/sudoum-sudoku/blob/e738d6b/docs/CLAUDE_HANDOFF.md) (v1.0.0에서 삭제, 이력 링크)
 
 ## 맥락
 

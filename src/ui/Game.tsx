@@ -1,8 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { HintView } from '../engine/hintTypes';
 import {
-  canRedo,
   canUndo,
   canUseHint,
   completedDigits,
@@ -25,16 +23,12 @@ interface GameProps {
   readonly initialState: GameState;
   /** 보드나 남은 힌트가 바뀔 때마다 호출한다. (진행 저장용) */
   readonly onChange?: (state: GameState) => void;
-  /**
-   * 힌트 버튼을 넣을 자리 (App의 보드 위 막대 안).
-   * 막대는 퍼즐을 만드는 동안에도 있어야 하므로 App이 그리고, 힌트 버튼만 portal로 넣는다.
-   * (막대를 Game이 그리면 새 게임마다 "새 게임" 메뉴가 다시 마운트되어 포커스를 잃는다)
-   */
-  readonly hintSlot?: HTMLElement | null;
   /** 힌트의 "이 기법 배우기": 도움말을 해당 설명으로 연다. */
   readonly onLearn?: (target: LessonTarget) => void;
   /** 완성했을 때 보여 줄 문구 (오늘의 퍼즐은 연속 일수를 함께 보여 준다). 없으면 기본 문구 */
   readonly solvedMessage?: string;
+  /** 완성 문구 아래 줄 (이번 기록과 최고 기록 비교) */
+  readonly solvedNote?: string;
 }
 
 type HintState =
@@ -78,7 +72,7 @@ export function eventToAction(event: KeyInput): GameAction | null {
 }
 
 /** 퍼즐 하나의 플레이 화면. 새 게임은 부모가 key를 바꿔 다시 마운트한다. */
-export function Game({ initialState, onChange, hintSlot, onLearn, solvedMessage }: GameProps) {
+export function Game({ initialState, onChange, onLearn, solvedMessage, solvedNote }: GameProps) {
   const { t } = useI18n();
   const [state, dispatch] = useReducer(gameReducer, initialState);
   const solved = state.status === 'solved';
@@ -201,26 +195,12 @@ export function Game({ initialState, onChange, hintSlot, onLearn, solvedMessage 
 
   return (
     <section ref={sectionRef} className="game">
-      {hintSlot &&
-        createPortal(
-          <button
-            ref={hintButtonRef}
-            type="button"
-            className="tool compact hint-button"
-            onClick={showHint}
-            disabled={!canUseHint(state) || hint?.status === 'thinking'}
-            aria-expanded={hint !== null}
-          >
-            {t('hint.button', { count: hintsLeft })}
-          </button>,
-          hintSlot,
-        )}
-
       <Board state={state} onSelect={(index) => dispatch({ type: 'select', index })} hint={shownHint} />
 
       {solved && (
         <div className="solved" role="status">
           <p>{solvedMessage ?? t('status.solved')}</p>
+          {solvedNote && <p className="solved-note">{solvedNote}</p>}
         </div>
       )}
 
@@ -237,14 +217,16 @@ export function Game({ initialState, onChange, hintSlot, onLearn, solvedMessage 
         completed={completedDigits(state.values)}
         disabled={solved}
         canUndo={canUndo(state)}
-        canRedo={canRedo(state)}
+        hintsLeft={hintsLeft}
+        canHint={canUseHint(state)}
+        onHint={showHint}
+        hintButtonRef={hintButtonRef}
         onDigit={(digit) => dispatch({ type: 'input', digit })}
         onErase={() => dispatch({ type: 'erase' })}
         onToggleNoteMode={() => dispatch({ type: 'toggleNoteMode' })}
         showCandidates={state.showCandidates}
         onToggleCandidates={() => dispatch({ type: 'toggleCandidates' })}
         onUndo={() => dispatch({ type: 'undo' })}
-        onRedo={() => dispatch({ type: 'redo' })}
       />
       )}
 

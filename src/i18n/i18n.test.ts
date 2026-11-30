@@ -71,7 +71,7 @@ describe('translate', () => {
   });
 
   it('넘기지 않은 파라미터는 그대로 남긴다', () => {
-    expect(translate(en, 'puzzle.meta', { difficulty: 'Easy' })).toBe('Easy · Seed {seed}');
+    expect(translate(en, 'status.resultNotBest', { time: '03:42' })).toBe('Time 03:42 · Best {best}');
   });
 });
 

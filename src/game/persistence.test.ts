@@ -5,6 +5,13 @@ import {
   CANDIDATES_KEY,
   DAILY_KEY,
   DIFFICULTY_KEY,
+  STATS_KEY,
+  TIMER_KEY,
+  clearStats,
+  loadShowTimer,
+  loadStats,
+  saveShowTimer,
+  saveStats,
   SAVE_KEY,
   clearSavedGame,
   loadDailyRecord,
@@ -20,6 +27,7 @@ import {
   type SavedGame,
 } from './persistence';
 import { createGame, gameReducer, restoreGame } from './state';
+import { addResult, emptyStats } from './stats';
 
 const puzzle = createPuzzle('L2', 777);
 const firstEmpty = puzzle.givens.findIndex((value) => value === 0);
@@ -85,7 +93,10 @@ describe('parseSavedGame', () => {
   it.each<[string, unknown]>([
     ['null', null],
     ['배열', []],
-    ['모르는 버전', mutate((raw) => (raw.version = 4))],
+    ['모르는 버전', mutate((raw) => (raw.version = 5))],
+    ['경과 시간이 음수', mutate((raw) => (raw.elapsedMs = -1))],
+    ['경과 시간이 정수가 아님', mutate((raw) => (raw.elapsedMs = 1.5))],
+    ['경과 시간이 빠짐', mutate((raw) => delete raw.elapsedMs)],
     ['오늘의 퍼즐 날짜가 형식에 맞지 않음', mutate((raw) => (raw.daily = '2026-2-30'))],
     ['오늘의 퍼즐 날짜가 없는 날짜', mutate((raw) => (raw.daily = '2026-02-30'))],
     ['오늘의 퍼즐 날짜가 빠짐', mutate((raw) => delete raw.daily)],
@@ -118,7 +129,7 @@ describe('저장 형식 버전', () => {
     const hard = { ...puzzle, difficulty: 'L5' as const };
     const state = gameReducer(createGame(hard, 3), { type: 'useHint' });
     const parsed = parseSavedGame(roundTrip(toSavedGame('hard', state)))!;
-    expect(parsed.version).toBe(3);
+    expect(parsed.version).toBe(4);
     expect(parsed.hintsLeft).toBe(2);
   });
 
@@ -127,13 +138,31 @@ describe('저장 형식 버전', () => {
     expect(parseSavedGame(roundTrip(toSavedGame('easy', playedState(), '2026-11-28')))!.daily).toBe('2026-11-28');
   });
 
+  it('경과 시간을 저장하고 읽는다 (ms 정수로 반올림)', () => {
+    expect(parseSavedGame(roundTrip(toSavedGame('easy', playedState(), null, 222_000.4)))!.elapsedMs).toBe(222_000);
+    expect(parseSavedGame(roundTrip(toSavedGame('easy', playedState())))!.elapsedMs).toBe(0);
+  });
+
+  it('버전 3 저장은 오늘의 퍼즐 날짜를 유지하고 경과 시간은 0부터 잰다', () => {
+    const raw = mutate((r) => {
+      r.version = 3;
+      r.daily = '2026-11-28';
+      delete r.elapsedMs;
+    });
+    const parsed = parseSavedGame(raw)!;
+    expect(parsed.version).toBe(4);
+    expect(parsed.daily).toBe('2026-11-28');
+    expect(parsed.elapsedMs).toBe(0);
+  });
+
   it('버전 2 저장은 일반 게임으로 읽는다', () => {
     const raw = mutate((r) => {
       r.version = 2;
       delete r.daily;
+      delete r.elapsedMs;
     });
     const parsed = parseSavedGame(raw)!;
-    expect(parsed.version).toBe(3);
+    expect(parsed.version).toBe(4);
     expect(parsed.daily).toBeNull();
   });
 
@@ -142,10 +171,11 @@ describe('저장 형식 버전', () => {
       r.version = 1;
       delete r.hintsLeft;
       delete r.daily;
+      delete r.elapsedMs;
     });
     const parsed = parseSavedGame(raw)!;
     expect(parsed).not.toBeNull();
-    expect(parsed.version).toBe(3);
+    expect(parsed.version).toBe(4);
     expect(parsed.daily).toBeNull();
     expect(parsed.hintsLeft).toBe(0); // 쉬움은 0회
   });
@@ -234,6 +264,54 @@ describe('저장소 입출력', () => {
     expect(loadDailyRecord()).toEqual({});
   });
 
+  it('기록을 저장하고 읽으며, 초기화하면 비운다 (오늘의 퍼즐 기록은 그대로)', () => {
+    expect(loadStats()).toEqual(emptyStats());
+    const stats = addResult(addResult(emptyStats(), 'hard', { elapsedMs: 90_000, usedHint: false }), 'hard', {
+      elapsedMs: 60_000,
+      usedHint: true,
+    });
+    saveStats(stats);
+    expect(loadStats()).toEqual(stats);
+    saveDailyCompleted('2026-11-28', 'easy');
+    clearStats();
+    expect(localStorage.getItem(STATS_KEY)).toBeNull();
+    expect(loadStats()).toEqual(emptyStats());
+    expect(loadDailyRecord()).toEqual({ '2026-11-28': ['easy'] });
+  });
+
+  it('기록에서 잘못된 난이도 항목만 비우고 나머지는 읽는다', () => {
+    const good = { completed: 2, noHint: 1, totalMs: 200_000, bestMs: 80_000 };
+    localStorage.setItem(
+      STATS_KEY,
+      JSON.stringify({
+        version: 1,
+        byDifficulty: {
+          easy: good,
+          medium: { ...good, noHint: 3 }, // 완료 수보다 많음
+          hard: { ...good, bestMs: null }, // 힌트 없이 완성했는데 최고 기록이 없음
+          expert: { completed: 0, noHint: 0, totalMs: 5000, bestMs: null }, // 완료 없이 시간 합계만 있음
+          master: { completed: 1, noHint: 0, totalMs: 10, bestMs: 10 }, // 힌트 없는 완성이 없는데 최고 기록이 있음
+        },
+      }),
+    );
+    expect(loadStats()).toEqual({ ...emptyStats(), easy: good });
+    for (const bad of [{ ...good, totalMs: -1 }, { ...good, bestMs: 300_000 }]) {
+      localStorage.setItem(STATS_KEY, JSON.stringify({ version: 1, byDifficulty: { easy: bad } }));
+      expect(loadStats().easy).toEqual(emptyStats().easy);
+    }
+    localStorage.setItem(STATS_KEY, '{broken');
+    expect(loadStats()).toEqual(emptyStats());
+  });
+
+  it('타이머 표시는 기본이 켬이고, 끈 경우만 저장한다', () => {
+    expect(loadShowTimer()).toBe(true);
+    saveShowTimer(false);
+    expect(localStorage.getItem(TIMER_KEY)).toBe('false');
+    expect(loadShowTimer()).toBe(false);
+    saveShowTimer(true);
+    expect(localStorage.getItem(TIMER_KEY)).toBeNull();
+  });
+
   it('저장소를 쓸 수 없어도 예외를 던지지 않는다', () => {
     vi.stubGlobal('window', {
       get localStorage(): Storage {
@@ -245,6 +323,10 @@ describe('저장소 입출력', () => {
     expect(() => saveDifficulty('hard')).not.toThrow();
     expect(() => saveShowCandidates(true)).not.toThrow();
     expect(() => saveDailyCompleted('2026-11-28', 'easy')).not.toThrow();
+    expect(() => saveStats(emptyStats())).not.toThrow();
+    expect(() => saveShowTimer(false)).not.toThrow();
+    expect(loadStats()).toEqual(emptyStats());
+    expect(loadShowTimer()).toBe(true);
     expect(loadDailyRecord()).toEqual({});
     expect(loadShowCandidates()).toBe(false);
     expect(loadSavedGame()).toBeNull();

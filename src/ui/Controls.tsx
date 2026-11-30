@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type Ref } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 
 interface ControlsProps {
@@ -8,20 +8,24 @@ interface ControlsProps {
   /** 보드에 9개가 모두 놓인 숫자 (버튼을 비활성화한다) */
   readonly completed: ReadonlySet<number>;
   readonly canUndo: boolean;
-  readonly canRedo: boolean;
+  /** 남은 힌트 횟수와 힌트 버튼 (ADR-0003) */
+  readonly hintsLeft: number;
+  readonly canHint: boolean;
+  readonly onHint: () => void;
+  /** 힌트를 닫은 뒤 포커스를 돌려줄 힌트 버튼 */
+  readonly hintButtonRef?: Ref<HTMLButtonElement>;
   readonly onDigit: (digit: number) => void;
   readonly onErase: () => void;
   readonly onToggleNoteMode: () => void;
   readonly onToggleCandidates: () => void;
   readonly onUndo: () => void;
-  readonly onRedo: () => void;
 }
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export function Controls(props: ControlsProps) {
-  const { noteMode, showCandidates, disabled, canUndo, canRedo, completed } = props;
-  const { onDigit, onErase, onToggleNoteMode, onToggleCandidates, onUndo, onRedo } = props;
+  const { noteMode, showCandidates, disabled, canUndo, completed, hintsLeft, canHint, hintButtonRef } = props;
+  const { onDigit, onErase, onToggleNoteMode, onToggleCandidates, onUndo, onHint } = props;
   const { t } = useI18n();
   const padRef = useRef<HTMLDivElement>(null);
 
@@ -41,18 +45,13 @@ export function Controls(props: ControlsProps) {
   return (
     <div className="controls" role="group" aria-label={t('controls.label')}>
       <div className="tools">
-        {/* 좁은 화면에서는 기호(↶ ↷)만 보이고, 이름은 화면 낭독기가 읽는다. (styles.css .tool-label) */}
+        {/* 좁은 화면에서는 기호(↶)만 보이고, 이름은 화면 낭독기가 읽는다. (styles.css .tool-label)
+            다시 하기는 자주 쓰지 않아 버튼을 두지 않고 키보드(Ctrl/⌘+Shift+Z)로만 한다. (2026-11-30 사용자 결정) */}
         <button type="button" className="tool" onClick={onUndo} disabled={disabled || !canUndo}>
           <span className="tool-icon" aria-hidden="true">
             ↶
           </span>
           <span className="tool-label">{t('controls.undo')}</span>
-        </button>
-        <button type="button" className="tool" onClick={onRedo} disabled={disabled || !canRedo}>
-          <span className="tool-icon" aria-hidden="true">
-            ↷
-          </span>
-          <span className="tool-label">{t('controls.redo')}</span>
         </button>
         <button type="button" className="tool" onClick={onErase} disabled={disabled}>
           {t('controls.erase')}
@@ -80,6 +79,17 @@ export function Controls(props: ControlsProps) {
           <span className="label-wide">{`${t('controls.candidates')} `}</span>
           <span className="label-narrow">{`${t('controls.candidatesShort')} `}</span>
           <span className="tool-state">{showCandidates ? t('controls.on') : t('controls.off')}</span>
+        </button>
+        {/* 힌트: 이름 아래에 남은 횟수를 작게 둔다. (메모·후보 버튼과 같은 두 줄 방식, 읽는 이름은 "힌트 3") */}
+        <button
+          ref={hintButtonRef}
+          type="button"
+          className="tool hint-button"
+          onClick={onHint}
+          disabled={disabled || !canHint}
+        >
+          {`${t('hint.label')} `}
+          <span className="tool-state">{hintsLeft}</span>
         </button>
       </div>
       <div ref={padRef} className="number-pad" data-note-mode={noteMode || undefined}>

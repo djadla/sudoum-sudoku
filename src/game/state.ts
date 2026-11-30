@@ -1,4 +1,4 @@
-import { colOf, indexOf, isSolved, peersOf, rowOf } from '../engine/grid';
+import { candidateMask, colOf, indexOf, isSolved, peersOf, rowOf } from '../engine/grid';
 import type { HintView } from '../engine/hintTypes';
 import { CELL_COUNT, type Puzzle } from '../engine/types';
 
@@ -126,7 +126,12 @@ function inputDigit(state: GameState, index: number, digit: number): GameState {
     // 메모는 빈칸에만 단다.
     if (state.values[index] !== 0) return state;
     const notes = [...state.notes];
-    notes[index] = notes[index]! ^ noteBit(digit);
+    // 후보 보기가 켜져 있고 직접 적은 메모가 없는 칸은 화면에 보이는 후보에서 시작한다.
+    // 그래서 숫자를 누르면 그 후보를 지우거나(있던 숫자) 더한다(없던 숫자). 누르기 전에는 메모로 바꾸지 않는다.
+    // 후보를 메모로 옮기는 것과 숫자를 켜고 끄는 것은 한 번의 변경이라, 실행 취소 한 번이면 후보만 보이는 상태로 돌아간다.
+    // (2026-11-30 사용자 요청: 후보 하나를 지우려고 나머지를 모두 입력해야 했다)
+    const base = notes[index] === 0 && state.showCandidates ? candidateMask(state.values, index) : notes[index]!;
+    notes[index] = base ^ noteBit(digit);
     return commit(state, index, state.values, notes);
   }
 
